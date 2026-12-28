@@ -252,17 +252,6 @@ export function buildCanonicalNavModel({
       items: [
         ...(monitoringNavItem ? [monitoringNavItem] : []),
         ...(usageAnalyticsNavItem ? [usageAnalyticsNavItem] : []),
-        ...(featureAvailability.modelPricesAvailable
-          ? [
-              {
-                id: CANONICAL_NAV_IDS.modelPrices,
-                path: '/model-prices',
-                label: t('nav.model_prices'),
-                icon: icons.usageAnalytics,
-                pinnable: true,
-              },
-            ]
-          : []),
       ],
     },
     {

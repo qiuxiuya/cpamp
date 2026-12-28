@@ -9,7 +9,6 @@ import { SystemPage } from './system/SystemPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { AccountActionCandidatesPage } from './monitoring/AccountActionCandidatesPage';
 import { DatabaseStatusCard } from './system/components/DatabaseStatusCard';
-import { VersionCard } from './dashboard/components/VersionCard';
 import { UsageMetricsCard } from './dashboard/components/UsageMetricsCard';
 import { TrafficOverviewCard } from './dashboard/components/TrafficOverviewCard';
 import { HealthAlertsCard } from './dashboard/components/HealthAlertsCard';
@@ -217,26 +216,6 @@ vi.mock('./system/components/DatabaseStatusCard', () => ({
     <section>
       {JSON.stringify(status)}
       {error}
-    </section>
-  ),
-}));
-vi.mock('./dashboard/components/VersionCard', () => ({
-  VersionCard: ({
-    collectorStatus,
-    errorLogCount,
-    collectorError,
-    errorLogsError,
-  }: {
-    collectorStatus: unknown;
-    errorLogCount: number;
-    collectorError: string;
-    errorLogsError: string;
-  }) => (
-    <section>
-      {JSON.stringify(collectorStatus)}
-      {errorLogCount}
-      {collectorError}
-      {errorLogsError}
     </section>
   ),
 }));
@@ -486,12 +465,10 @@ describe('page refresh interactions', () => {
     expect(renderer.root.findAllByType(HealthAlertsCard)).toHaveLength(0);
   });
 
-  it('keeps manager CPA base unknown when manager config bootstrap fails', async () => {
+  it('surfaces a refresh failure when manager config bootstrap fails', async () => {
     mocks.managerConfig.mockRejectedValueOnce(new Error('manager config bootstrap offline'));
     await mount(<DashboardPage />);
-    const version = renderer.root.findByType(VersionCard);
 
-    expect(version.props.cpaBase).toBe('');
     expect(text(renderer.root)).toContain('notification.refresh_failed');
   });
 
@@ -571,9 +548,7 @@ describe('page refresh interactions', () => {
     });
 
     await mount(<DashboardPage />);
-    const version = () => renderer.root.findByType(VersionCard);
     const health = () => renderer.root.findByType(HealthAlertsCard);
-    expect(version().props.cpaBase).toBe('https://cpa.last-good');
     expect(health().props.authFileMap.has('auth-retained')).toBe(true);
     expect(health().props.channelByAuthIndex.has('auth-retained')).toBe(true);
     expect(health().props.apiKeyAliasMap.has('retained-hash')).toBe(true);
@@ -589,7 +564,6 @@ describe('page refresh interactions', () => {
     mocks.aliases.mockRejectedValueOnce(new Error('aliases offline'));
     await act(async () => { await refresh(); });
 
-    expect(version().props.cpaBase).toBe('https://cpa.last-good');
     expect(health().props.authFileMap.has('auth-retained')).toBe(true);
     expect(health().props.channelByAuthIndex.has('auth-retained')).toBe(true);
     expect(health().props.apiKeyAliasMap.has('retained-hash')).toBe(true);
@@ -610,20 +584,15 @@ describe('page refresh interactions', () => {
     }
   });
 
-  it('distinguishes error-log bootstrap failure from a successfully loaded zero count', async () => {
+  it('does not block dashboard refresh on error-log failures', async () => {
     mocks.errorLogs.mockRejectedValueOnce(new Error('bootstrap logs offline'));
     await mount(<DashboardPage />);
-    const version = () => renderer.root.findByType(VersionCard).props;
-    expect(version().errorLogsLoaded).toBe(false);
-    expect(version().errorLogsError).toBe('bootstrap logs offline');
+    expect(text(renderer.root)).not.toContain('bootstrap logs offline');
     mocks.errorLogs.mockResolvedValueOnce({ files: [] });
     await act(async () => { await refresh(); });
-    expect(version().errorLogsLoaded).toBe(true);
-    expect(version().errorLogCount).toBe(0);
     mocks.errorLogs.mockRejectedValueOnce(new Error('refresh logs offline'));
     await act(async () => { await refresh(); });
-    expect(version().errorLogsLoaded).toBe(true);
-    expect(version().errorLogCount).toBe(0);
+    expect(text(renderer.root)).not.toContain('refresh logs offline');
   });
 
   it.each(['installed-read', 'installed-delete', 'store-delete'] as const)(
@@ -1207,22 +1176,6 @@ describe('page refresh interactions', () => {
     }
   });
 
-  it('attributes an error-log-only failure to logs while keeping collector health and last-known count', async () => {
-    await mount(<DashboardPage />);
-    mocks.errorLogs.mockRejectedValueOnce(new Error('logs offline'));
-    await act(async () => {
-      await refresh();
-    });
-    const version = () => renderer.root.findByType(VersionCard);
-    expect(version().props.collectorError).toBe('');
-    expect(version().props.errorLogsError).toBe('logs offline');
-    expect(version().props.errorLogCount).toBe(1);
-    expect(version().props.collectorStatus.marker).toBe('last-good');
-    await act(async () => {
-      await refresh();
-    });
-    expect(version().props.errorLogsError).toBe('');
-  });
 
   it('keeps cached model count visible and exposes a failed background refresh', async () => {
     await mount(<DashboardPage />);
@@ -1548,25 +1501,10 @@ describe('page refresh interactions', () => {
 
   it('retains dashboard counts and operational snapshots when only some endpoints fail', async () => {
     await mount(<DashboardPage />);
-    const version = () => renderer.root.findByType(VersionCard);
-    const collector = version().props.collectorStatus;
-    expect(version().props.errorLogCount).toBe(1);
-    const next = deferred<unknown>();
-    mocks.status.mockReturnValueOnce(next.promise);
     mocks.providers.mockRejectedValue(new Error('providers offline'));
-    mocks.errorLogs.mockRejectedValueOnce(new Error('logs offline'));
-    let pending!: Promise<unknown>;
-    act(() => {
-      pending = refresh();
-    });
-    expect(version().props.collectorStatus).toBe(collector);
-    expect(version().props.errorLogCount).toBe(1);
     await act(async () => {
-      next.reject(new Error('collector offline'));
-      await pending;
+      await refresh();
     });
-    expect(version().props.collectorStatus).toBe(collector);
-    expect(version().props.errorLogCount).toBe(1);
     expect(text(renderer.root)).toContain('notification.refresh_failed');
     const providerLink = renderer.root
       .findAllByType('a')

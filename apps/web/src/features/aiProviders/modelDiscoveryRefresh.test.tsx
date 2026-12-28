@@ -194,7 +194,6 @@ describe.each(cases)('%s revalidation', (_name, Component, provider, drawer) => 
             mode: 'view-edit',
             row: buildDrawerRow(provider),
             initialTab: 'models',
-            usageByProvider: new Map(),
             onClose: mocks.noop,
             onSaved: mocks.noop,
           }
@@ -351,7 +350,6 @@ describe('ProviderWorkspaceDrawer model discovery & merge', () => {
           mode: 'view-edit',
           row: rows[0],
           initialTab: 'models',
-          usageByProvider: new Map(),
           onClose: mocks.noop,
           onSaved: mocks.noop,
         })

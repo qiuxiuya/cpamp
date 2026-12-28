@@ -269,7 +269,7 @@ describe('ProviderWorkspaceDrawer', () => {
     }
   });
 
-  it('preserves unsaved draft across overview, config, models, and connectivity tabs', async () => {
+  it('preserves unsaved draft across config, models, and connectivity tabs', async () => {
     const rows = buildProviderRows({
       gemini: [],
       codex: [],
@@ -294,7 +294,6 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={rows[0]}
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -405,7 +404,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={claudeRows[0]}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -482,7 +480,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={openAIRows[0]}
           initialTab="config"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -553,7 +550,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -612,7 +608,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="config"
-          usageByProvider={emptyUsageByProvider}
           onClose={onClose}
           onSaved={vi.fn()}
         />
@@ -663,7 +658,6 @@ describe('ProviderWorkspaceDrawer', () => {
             row={null}
             createKind={currentCreateKind}
             onCreateKindChange={onCreateKindChange}
-            usageByProvider={emptyUsageByProvider}
             onClose={onClose}
             onSaved={onSaved}
           />
@@ -679,7 +673,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={null}
           createKind={currentCreateKind}
           onCreateKindChange={onCreateKindChange}
-          usageByProvider={emptyUsageByProvider}
           onClose={onClose}
           onSaved={onSaved}
         />
@@ -701,9 +694,9 @@ describe('ProviderWorkspaceDrawer', () => {
     expect(
       findTabByText(
         drawerTabList,
-        i18n.t('ai_providers.drawer_tab_overview', { defaultValue: '概览' })
+        i18n.t('ai_providers.drawer_tab_create_config', { defaultValue: '基础配置' })
       )
-    ).toBeUndefined();
+    ).toBeDefined();
 
     const geminiKindButton = findButtonByText(renderer!.root, 'Gemini');
     expect(geminiKindButton).toBeDefined();
@@ -753,7 +746,7 @@ describe('ProviderWorkspaceDrawer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('disables single-key alias input when v8AliasSupported is false and supports overview quick-enable & reveal', async () => {
+  it('disables single-key alias input when v8AliasSupported is false and supports config key reveal', async () => {
     const rows = buildProviderRows({
       gemini: [],
       codex: [],
@@ -779,7 +772,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           v8AliasSupported={false}
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={onToggleEnabled}
@@ -789,18 +781,7 @@ describe('ProviderWorkspaceDrawer', () => {
     renderers.push(renderer!);
     await flush();
 
-    // Overview quick enable
-    const quickEnableBtn = findButtonByText(
-      renderer!.root,
-      i18n.t('ai_providers.drawer_quick_enable', { defaultValue: '立即启用' })
-    );
-    expect(quickEnableBtn).toBeDefined();
-    await act(async () => {
-      quickEnableBtn!.props.onClick();
-    });
-    expect(onToggleEnabled).toHaveBeenCalledWith(rows[0], true);
-
-    // Overview eye reveal toggle
+    // Config tab opens by default; key reveal toggle works there
     const revealBtn = renderer!.root
       .findAllByType('button')
       .find(
@@ -808,32 +789,18 @@ describe('ProviderWorkspaceDrawer', () => {
           btn.props['aria-label'] === i18n.t('common.reveal', { defaultValue: '显示明文' })
       );
     expect(revealBtn).toBeDefined();
-    expect(extractText(renderer!.root)).not.toContain('sk-ant-secret-9999');
+    const apiKeyInput = () =>
+      findInputByLabel(
+        renderer!.root,
+        i18n.t('ai_providers.api_key_label', { defaultValue: 'API Key' })
+      );
+    expect(apiKeyInput()?.props.type).toBe('password');
     await act(async () => {
       revealBtn!.props.onClick();
     });
-    expect(extractText(renderer!.root)).toContain('sk-ant-secret-9999');
+    expect(apiKeyInput()?.props.type).toBe('text');
+    expect(apiKeyInput()?.props.value).toBe('sk-ant-secret-9999');
 
-
-    // Overview clean labels (no "(可选)"), historical stats vs recent 200m window separation, and inactive-weight hint
-    const overviewText = extractText(renderer!.root);
-    expect(overviewText).not.toContain('(可选)');
-    expect(overviewText).toContain(i18n.t('ai_providers.endpoint_prefix_label', { defaultValue: '前缀' }));
-    expect(overviewText).toContain(i18n.t('ai_providers.overview_cloak_label', { defaultValue: '请求伪装' }));
-    expect(overviewText).toContain(
-      i18n.t('accounts.detail_overview_recent_status_title', { defaultValue: '最近状态' })
-    );
-    expect(overviewText).toContain(
-      i18n.t('ai_providers.card_history_title', { defaultValue: '历史用量' })
-    );
-    // Config tab alias input disabled when v8AliasSupported is false
-    const configTab = findTabByText(
-      renderer!.root,
-      i18n.t('ai_providers.drawer_tab_config', { defaultValue: '配置' })
-    );
-    await act(async () => {
-      configTab!.props.onClick();
-    });
     const aliasInput = findInputByLabel(
       renderer!.root,
       i18n.t('ai_providers.name_label', { defaultValue: '名称 / 别名' })
@@ -890,7 +857,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rows[0]}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -936,7 +902,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[1]}
           initialTab="config"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1018,7 +983,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[1]}
           initialTab="config"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1072,7 +1036,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="config"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1167,7 +1130,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1193,7 +1155,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[1]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1229,7 +1190,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={refreshedRowB}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1250,7 +1210,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="create"
           row={null}
           createKind="gemini"
-          usageByProvider={emptyUsageByProvider}
           onClose={onCreateClose}
           onSaved={vi.fn()}
         />
@@ -1285,7 +1244,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="create"
           row={null}
           createKind="gemini"
-          usageByProvider={emptyUsageByProvider}
           onClose={onCreateClose}
           onSaved={vi.fn()}
         />
@@ -1351,7 +1309,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rows[0]}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1399,7 +1356,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rows[1]}
           initialTab="models"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -1542,7 +1498,7 @@ describe('ProviderWorkspaceDrawer', () => {
     );
   });
 
-  it('wires ARIA tabpanel linkage & keyboard navigation, resets revealed keys on row switch, and disables Overview quick-enable when dirty', async () => {
+  it('wires ARIA tabpanel linkage & keyboard navigation and resets revealed keys on row switch', async () => {
     const rows = buildProviderRows({
       gemini: [],
       codex: [],
@@ -1572,7 +1528,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -1586,11 +1541,11 @@ describe('ProviderWorkspaceDrawer', () => {
     const tabs = renderer!.root.findAll(
       (node) => node.type === 'button' && node.props.role === 'tab'
     );
-    const overviewPanel = renderer!.root.find((node) => node.props.role === 'tabpanel');
-    expect(tabs[0].props['aria-controls']).toBe(overviewPanel.props.id);
-    expect(overviewPanel.props['aria-labelledby']).toBe(tabs[0].props.id);
+    const currentPanel = renderer!.root.find((node) => node.props.role === 'tabpanel');
+    expect(tabs[0].props['aria-controls']).toBe(currentPanel.props.id);
+    expect(currentPanel.props['aria-labelledby']).toBe(tabs[0].props.id);
 
-    // Reveal key in Overview on Provider 1
+    // Reveal key in Config on Provider 1
     const revealBtn = renderer!.root
       .findAllByType('button')
       .find(
@@ -1600,7 +1555,12 @@ describe('ProviderWorkspaceDrawer', () => {
     await act(async () => {
       revealBtn!.props.onClick();
     });
-    expect(extractText(renderer!.root)).toContain('sk-ant-first-secret');
+    expect(
+      findInputByLabel(
+        renderer!.root,
+        i18n.t('ai_providers.api_key_label', { defaultValue: 'API Key' })
+      )?.props.type
+    ).toBe('text');
 
     // Switch to Provider 2 -> key reveal resets back to masked
     await act(async () => {
@@ -1610,7 +1570,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[1]}
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -1618,9 +1577,14 @@ describe('ProviderWorkspaceDrawer', () => {
       );
     });
     await flush();
-    expect(extractText(renderer!.root)).not.toContain('sk-ant-second-secret');
+    expect(
+      findInputByLabel(
+        renderer!.root,
+        i18n.t('ai_providers.api_key_label', { defaultValue: 'API Key' })
+      )?.props.type
+    ).toBe('password');
 
-    // Switch back to Provider 1, dirty config via ArrowRight -> Config tab, then switch back to Overview -> quick-enable is disabled
+    // Switch back to Provider 1 and verify keyboard navigation between tabs
     await act(async () => {
       renderer!.update(
         <ProviderWorkspaceDrawer
@@ -1628,7 +1592,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -1642,24 +1605,14 @@ describe('ProviderWorkspaceDrawer', () => {
     await act(async () => {
       currentTabs[0].props.onKeyDown({ key: 'ArrowRight', preventDefault: vi.fn() });
     });
-    const configPanel = renderer!.root.find((node) => node.props.role === 'tabpanel');
-    expect(configPanel.props['aria-labelledby']).toBe(currentTabs[1].props.id);
+    const modelsPanel = renderer!.root.find((node) => node.props.role === 'tabpanel');
+    expect(modelsPanel.props['aria-labelledby']).toBe(currentTabs[1].props.id);
 
-    const nameInput = findInputByLabel(
-      renderer!.root,
-      i18n.t('ai_providers.name_label', { defaultValue: '名称 / 别名' })
-    );
-    await act(async () => {
-      nameInput!.props.onChange({ target: { value: 'Dirty Name' } });
-    });
     await act(async () => {
       currentTabs[1].props.onKeyDown({ key: 'ArrowLeft', preventDefault: vi.fn() });
     });
-    const quickEnableBtn = findButtonByText(
-      renderer!.root,
-      i18n.t('ai_providers.drawer_quick_enable', { defaultValue: '立即启用' })
-    );
-    expect(quickEnableBtn!.props.disabled).toBe(true);
+    const backPanel = renderer!.root.find((node) => node.props.role === 'tabpanel');
+    expect(backPanel.props['aria-labelledby']).toBe(currentTabs[0].props.id);
   });
 
   it('re-anchors OpenAI duplicate-name collisions and single-key auto-named saves across consecutive saves while keeping active config tab', async () => {
@@ -1724,9 +1677,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={nextRows[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onOpenAISaved}
         />
@@ -1739,9 +1691,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={buildOpenAIRows()[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onOpenAISaved}
         />
@@ -1750,7 +1701,7 @@ describe('ProviderWorkspaceDrawer', () => {
     renderers.push(openAIRenderer);
     await flush();
 
-    // Switch from overview to config tab
+    // Switch to config tab
     const configTab = findTabByText(
       openAIRenderer.root,
       i18n.t('ai_providers.drawer_tab_config', { defaultValue: '配置' })
@@ -1784,7 +1735,7 @@ describe('ProviderWorkspaceDrawer', () => {
         v8Source: expect.objectContaining({ groupIndex: 0, etag: '"h2"' }),
       })
     );
-    // Active tab stays on 'config' even though row.key changed from Alpha to Beta-2 and initialTab="overview"
+    // Active tab stays on 'config' even though row.key changed from Alpha to Beta-2 and initialTab="config"
     const activeTabAfterOpenAISave = openAIRenderer.root
       .findAll((node) => node.type === 'button' && node.props.role === 'tab')
       .find((btn) => btn.props['aria-selected'] === true);
@@ -1876,9 +1827,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={nextRows[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onClaudeSaved}
         />
@@ -1891,9 +1841,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={buildClaudeRows()[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onClaudeSaved}
         />
@@ -2000,7 +1949,6 @@ describe('ProviderWorkspaceDrawer', () => {
           initialTab="config"
           actionsDisabled
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2025,7 +1973,6 @@ describe('ProviderWorkspaceDrawer', () => {
           initialTab="config"
           actionsDisabled
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2094,7 +2041,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={staleRow}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -2146,7 +2092,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={staleClonedRow}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -2239,7 +2184,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={refreshedRow}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -2308,7 +2252,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={buildClaudeRow()}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2335,7 +2278,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={buildClaudeRow()}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2381,7 +2323,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={postSaveRow}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2410,7 +2351,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={buildClaudeRow()}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2480,7 +2420,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={buildOpenAIRow()}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2504,7 +2443,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={buildOpenAIRow()}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2561,9 +2499,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={row}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2592,16 +2529,15 @@ describe('ProviderWorkspaceDrawer', () => {
     });
     await flush();
 
-    // Close drawer (open=false), then reopen the exact same row -> must reset back to initialTab="overview"
+    // Close drawer (open=false), then reopen the exact same row -> must reset back to initialTab="config"
     await act(async () => {
       renderer.update(
         <ProviderWorkspaceDrawer
           open={false}
           mode="view-edit"
           row={row}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2613,9 +2549,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={row}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2627,7 +2562,7 @@ describe('ProviderWorkspaceDrawer', () => {
       .findAll((node) => node.type === 'button' && node.props.role === 'tab')
       .find((btn) => btn.props['aria-selected'] === true);
     expect(extractText(selectedTabAfterReopen!)).toContain(
-      i18n.t('ai_providers.drawer_tab_overview', { defaultValue: '概览' })
+      i18n.t('ai_providers.drawer_tab_config', { defaultValue: '配置' })
     );
 
     // Create mode: switch to Models tab, save (triggers onClose), then reopen create -> resets back to config
@@ -2645,7 +2580,6 @@ describe('ProviderWorkspaceDrawer', () => {
           createKind="claude"
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={handleCreateClose}
           onSaved={vi.fn()}
         />
@@ -2701,7 +2635,6 @@ describe('ProviderWorkspaceDrawer', () => {
           createKind="claude"
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={handleCreateClose}
           onSaved={vi.fn()}
         />
@@ -2716,7 +2649,6 @@ describe('ProviderWorkspaceDrawer', () => {
           createKind="claude"
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={handleCreateClose}
           onSaved={vi.fn()}
         />
@@ -2769,7 +2701,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={row}
           initialTab="models"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2882,7 +2813,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={secondRow}
           initialTab="models"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -2948,7 +2878,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={initialRow}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSavedManaged}
         />
@@ -3011,7 +2940,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rowStandalone}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSavedStandalone}
         />
@@ -3090,9 +3018,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={initialRows[1]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -3121,9 +3048,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={shiftedRows[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -3177,9 +3103,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={shiftedBackRows[1]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -3197,9 +3122,8 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={shiftedRows[0]}
-          initialTab="overview"
+          initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={onSaved}
         />
@@ -3293,7 +3217,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={row1}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3317,7 +3240,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={shiftedSiblingAtSameKey}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3412,7 +3334,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={row1}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3435,7 +3356,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={cloneFromOtherGroup}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3493,7 +3413,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={row}
           initialTab="config"
           v8AliasSupported
-          usageByProvider={emptyUsageByProvider}
           onClose={onClose}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -3519,7 +3438,6 @@ describe('ProviderWorkspaceDrawer', () => {
           initialTab="config"
           v8AliasSupported
           rowDeletedExternally
-          usageByProvider={emptyUsageByProvider}
           onClose={onClose}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -3596,7 +3514,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rows[0]}
           initialTab="config"
           sessionId={1}
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3665,7 +3582,6 @@ describe('ProviderWorkspaceDrawer', () => {
           row={rows[1]}
           initialTab="config"
           sessionId={2}
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -3706,7 +3622,7 @@ describe('ProviderWorkspaceDrawer', () => {
     ).toBe('claude-sonnet-4-5');
   });
 
-  it('enforces single-authority footer, Overview alias->upstream direction, Config key masking, and Connectivity quick-model chips + preflight preview', async () => {
+  it('enforces single-authority footer, Config key masking, and Connectivity quick-model chips + preflight preview', async () => {
     const rows = buildProviderRows({
       gemini: [],
       codex: [],
@@ -3735,7 +3651,6 @@ describe('ProviderWorkspaceDrawer', () => {
           open
           mode="view-edit"
           row={rows[0]}
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -3746,14 +3661,7 @@ describe('ProviderWorkspaceDrawer', () => {
     renderers.push(renderer);
     await flush();
 
-    // 1. Overview: alias -> upstream model direction and no "排除规则 0 条" noise
-    const overviewText = extractText(renderer.root);
-    expect(overviewText).toMatch(/sonnet\s*→\s*claude-sonnet-4-5/);
-    expect(overviewText).not.toContain(
-      i18n.t('ai_providers.overview_excluded_models_count', { count: 0 })
-    );
-
-    // 2. Connectivity (clean): footer right shows Close instead of duplicate primary CTA, quick chips switch model, preflight shows POST endpoint
+    // 1. Connectivity (clean): footer right shows Close instead of duplicate primary CTA, quick chips switch model, preflight shows POST endpoint
     await act(async () => {
       findTabByText(
         renderer.root,
@@ -3876,7 +3784,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -3973,7 +3880,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4081,7 +3987,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4151,7 +4056,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -4206,7 +4110,6 @@ describe('ProviderWorkspaceDrawer', () => {
             mode="view-edit"
             row={rows[0]}
             initialTab="connectivity"
-            usageByProvider={emptyUsageByProvider}
             onClose={vi.fn()}
             onSaved={vi.fn()}
           />
@@ -4276,7 +4179,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -4375,7 +4277,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -4452,7 +4353,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -4535,7 +4435,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[1]}
           initialTab="connectivity"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
         />
@@ -4598,7 +4497,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={rows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4738,7 +4636,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={openaiRows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4831,7 +4728,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={claudeRows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4912,7 +4808,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={claudeRows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -4966,7 +4861,6 @@ describe('ProviderWorkspaceDrawer', () => {
           mode="view-edit"
           row={multiKeyRows[0]}
           initialTab="models"
-          usageByProvider={emptyUsageByProvider}
           onClose={vi.fn()}
           onSaved={vi.fn()}
           onToggleEnabled={vi.fn()}

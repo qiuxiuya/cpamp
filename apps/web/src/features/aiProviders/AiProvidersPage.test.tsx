@@ -663,7 +663,7 @@ describe('AiProvidersPage P1 workspace & unified drawer', () => {
     });
     expect(renderer.root.findByProps({ 'data-testid': 'provider-workspace-drawer' }).props).toMatchObject({
       'data-mode': 'view-edit',
-      'data-tab': 'overview',
+      'data-tab': 'config',
       'data-row-label': 'Gemini 主力',
     });
 

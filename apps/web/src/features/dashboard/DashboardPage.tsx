@@ -15,11 +15,9 @@ import {
 } from '@/components/ui/icons';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
 import { apiKeysApi, providersApi, authFilesApi } from '@/services/api';
-import { logsApi, type ErrorLogFile } from '@/services/api/logs';
 import {
   usageServiceApi,
   type ApiKeyAlias,
-  type UsageServiceStatus,
 } from '@/services/api/usageService';
 import {
   DEFAULT_SWR_STALE_TIME_MS,
@@ -48,7 +46,6 @@ import {
   resolveSameOriginEdgeAuthCredentials,
 } from '@/utils/edgeAuthCookies';
 import type { AuthFileItem } from '@/types/authFile';
-import { VersionCard } from './components/VersionCard';
 import { UsageMetricsCard } from './components/UsageMetricsCard';
 import { HealthAlertsCard } from './components/HealthAlertsCard';
 import { TrafficOverviewCard } from './components/TrafficOverviewCard';
@@ -93,9 +90,6 @@ interface DashboardStatsSnapshot {
 }
 
 interface DashboardHealthSnapshot {
-  collectorStatus: UsageServiceStatus | null;
-  errorLogs: ErrorLogFile[];
-  errorLogsLoaded: boolean;
   managerCpaBase: string;
   displayMeta: DashboardDisplayMeta;
 }
@@ -221,8 +215,6 @@ function DashboardPageContent({
   const { t, i18n } = useTranslation();
   const isRouteActive = useIsRouteActive();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
-  const serverVersion = useAuthStore((state) => state.serverVersion);
-  const serverBuildDate = useAuthStore((state) => state.serverBuildDate);
   const apiBase = useAuthStore((state) => state.apiBase);
   const managementKey = useAuthStore((state) => state.managementKey);
   const sessionMode = useAuthStore((state) => state.sessionMode);
@@ -270,20 +262,6 @@ function DashboardPageContent({
   const [statsError, setStatsError] = useState('');
 
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => new Date());
-  const [cardRefreshSignal, setCardRefreshSignal] = useState(0);
-  const [collectorStatus, setCollectorStatus] = useState<UsageServiceStatus | null>(
-    () => initialHealthSnapshot?.collectorStatus ?? null
-  );
-  const [collectorLoading, setCollectorLoading] = useState(false);
-  const [collectorError, setCollectorError] = useState('');
-  const [errorLogs, setErrorLogs] = useState<ErrorLogFile[]>(
-    () => initialHealthSnapshot?.errorLogs ?? []
-  );
-  const [errorLogsLoading, setErrorLogsLoading] = useState(false);
-  const [errorLogsLoaded, setErrorLogsLoaded] = useState(
-    () => initialHealthSnapshot?.errorLogsLoaded ?? false
-  );
-  const [errorLogsError, setErrorLogsError] = useState('');
   const [managerCpaBase, setManagerCpaBase] = useState(
     () => initialHealthSnapshot?.managerCpaBase ?? ''
   );
@@ -299,11 +277,6 @@ function DashboardPageContent({
   const providerStatsRef = useRef<ProviderStats>(
     initialStatsSnapshot?.providerStats ?? EMPTY_PROVIDER_STATS
   );
-  const collectorStatusRef = useRef<UsageServiceStatus | null>(
-    initialHealthSnapshot?.collectorStatus ?? null
-  );
-  const errorLogsRef = useRef<ErrorLogFile[]>(initialHealthSnapshot?.errorLogs ?? []);
-  const errorLogsLoadedRef = useRef(initialHealthSnapshot?.errorLogsLoaded ?? false);
   const managerCpaBaseRef = useRef(initialHealthSnapshot?.managerCpaBase ?? '');
   const displayMetaRef = useRef<DashboardDisplayMeta>(
     initialHealthSnapshot?.displayMeta ?? EMPTY_DISPLAY_META
@@ -347,36 +320,16 @@ function DashboardPageContent({
       DEFAULT_SWR_STALE_TIME_MS
     );
     if (healthSnapshot) {
-      collectorStatusRef.current = healthSnapshot.data.collectorStatus;
-      errorLogsRef.current = healthSnapshot.data.errorLogs;
-      errorLogsLoadedRef.current = healthSnapshot.data.errorLogsLoaded;
       managerCpaBaseRef.current = healthSnapshot.data.managerCpaBase;
       displayMetaRef.current = healthSnapshot.data.displayMeta;
       channelsSnapshotLoadedRef.current = healthSnapshot.data.displayMeta.channels.length > 0;
-      setCollectorStatus(healthSnapshot.data.collectorStatus);
-      setCollectorError('');
-      setCollectorLoading(false);
-      setErrorLogs(healthSnapshot.data.errorLogs);
-      setErrorLogsLoaded(healthSnapshot.data.errorLogsLoaded);
-      setErrorLogsError('');
-      setErrorLogsLoading(false);
       setManagerCpaBase(healthSnapshot.data.managerCpaBase);
       setHealthMetaError('');
       setDisplayMeta(healthSnapshot.data.displayMeta);
     } else {
-      collectorStatusRef.current = null;
-      errorLogsRef.current = [];
-      errorLogsLoadedRef.current = false;
       managerCpaBaseRef.current = '';
       displayMetaRef.current = EMPTY_DISPLAY_META;
       channelsSnapshotLoadedRef.current = false;
-      setCollectorStatus(null);
-      setCollectorError('');
-      setCollectorLoading(false);
-      setErrorLogs([]);
-      setErrorLogsLoaded(false);
-      setErrorLogsError('');
-      setErrorLogsLoading(false);
       setManagerCpaBase('');
       setHealthMetaError('');
       setDisplayMeta(EMPTY_DISPLAY_META);
@@ -726,18 +679,8 @@ function DashboardPageContent({
   const refreshHealth = useCallback(async (force = false) => {
     if (!usageEnabled || !usageServiceBase) {
       healthRequestId.current += 1;
-      collectorStatusRef.current = null;
-      errorLogsRef.current = [];
-      errorLogsLoadedRef.current = false;
       managerCpaBaseRef.current = '';
       displayMetaRef.current = EMPTY_DISPLAY_META;
-      setCollectorStatus(null);
-      setCollectorError('');
-      setCollectorLoading(false);
-      setErrorLogs([]);
-      setErrorLogsLoaded(false);
-      setErrorLogsError('');
-      setErrorLogsLoading(false);
       setManagerCpaBase('');
       setHealthMetaError('');
       channelsSnapshotLoadedRef.current = false;
@@ -751,18 +694,6 @@ function DashboardPageContent({
       DEFAULT_SWR_STALE_TIME_MS
     );
     if (!force && cachedHealth && !cachedHealth.isStale) {
-      if (collectorStatusRef.current !== cachedHealth.data.collectorStatus) {
-        collectorStatusRef.current = cachedHealth.data.collectorStatus;
-        setCollectorStatus(cachedHealth.data.collectorStatus);
-      }
-      if (errorLogsRef.current !== cachedHealth.data.errorLogs) {
-        errorLogsRef.current = cachedHealth.data.errorLogs;
-        setErrorLogs(cachedHealth.data.errorLogs);
-      }
-      if (errorLogsLoadedRef.current !== cachedHealth.data.errorLogsLoaded) {
-        errorLogsLoadedRef.current = cachedHealth.data.errorLogsLoaded;
-        setErrorLogsLoaded(cachedHealth.data.errorLogsLoaded);
-      }
       if (managerCpaBaseRef.current !== cachedHealth.data.managerCpaBase) {
         managerCpaBaseRef.current = cachedHealth.data.managerCpaBase;
         setManagerCpaBase(cachedHealth.data.managerCpaBase);
@@ -772,10 +703,6 @@ function DashboardPageContent({
         channelsSnapshotLoadedRef.current = cachedHealth.data.displayMeta.channels.length > 0;
         setDisplayMeta(cachedHealth.data.displayMeta);
       }
-      setCollectorError('');
-      setCollectorLoading(false);
-      setErrorLogsError('');
-      setErrorLogsLoading(false);
       setHealthMetaError('');
       return;
     }
@@ -785,54 +712,14 @@ function DashboardPageContent({
       dashboardSwrScopeKey,
       DASHBOARD_HEALTH_QUERY_KEY
     );
-    if (!cachedHealth) {
-      setCollectorLoading(true);
-      setErrorLogsLoading(true);
-    }
-    const [collectorResult, logsResult, managerConfigResult, metaResult, aliasesResult] =
-      await trackSwrActivity(
-        Promise.allSettled([
-          usageServiceApi.getStatus(usageServiceBase, managementKey),
-          logsApi.fetchErrorLogs(),
-          usageServiceApi.getManagerConfig(usageServiceBase, managementKey),
-          loadMonitoringMetaPayload(config),
-          usageServiceApi.getApiKeyAliases(usageServiceBase, managementKey),
-        ])
-      );
+    const [managerConfigResult, metaResult, aliasesResult] = await trackSwrActivity(
+      Promise.allSettled([
+        usageServiceApi.getManagerConfig(usageServiceBase, managementKey),
+        loadMonitoringMetaPayload(config),
+        usageServiceApi.getApiKeyAliases(usageServiceBase, managementKey),
+      ])
+    );
     if (requestId !== healthRequestId.current) return;
-    const nextCollectorStatus =
-      collectorResult.status === 'fulfilled'
-        ? collectorResult.value
-        : collectorStatusRef.current;
-    if (collectorResult.status === 'fulfilled') {
-      collectorStatusRef.current = collectorResult.value;
-      setCollectorStatus(collectorResult.value);
-      setCollectorError('');
-    } else {
-      const reason = collectorResult.reason;
-      setCollectorError(reason instanceof Error ? reason.message : String(reason));
-    }
-    setCollectorLoading(false);
-
-    const nextErrorLogs =
-      logsResult.status === 'fulfilled'
-        ? Array.isArray(logsResult.value.files)
-          ? logsResult.value.files
-          : []
-        : errorLogsRef.current;
-    const nextErrorLogsLoaded =
-      logsResult.status === 'fulfilled' ? true : errorLogsLoadedRef.current;
-    if (logsResult.status === 'fulfilled') {
-      errorLogsRef.current = nextErrorLogs;
-      errorLogsLoadedRef.current = true;
-      setErrorLogs(nextErrorLogs);
-      setErrorLogsLoaded(true);
-      setErrorLogsError('');
-    } else {
-      const reason = logsResult.reason;
-      setErrorLogsError(reason instanceof Error ? reason.message : String(reason));
-    }
-    setErrorLogsLoading(false);
 
     const metaRefreshFailed =
       metaResult.status === 'rejected' ||
@@ -877,8 +764,6 @@ function DashboardPageContent({
     setDisplayMeta(nextDisplayMeta);
 
     const healthFullySucceeded =
-      collectorResult.status === 'fulfilled' &&
-      logsResult.status === 'fulfilled' &&
       managerConfigResult.status === 'fulfilled' &&
       metaResult.status === 'fulfilled' &&
       metaResult.value.authFilesLoaded &&
@@ -889,9 +774,6 @@ function DashboardPageContent({
         dashboardSwrScopeKey,
         DASHBOARD_HEALTH_QUERY_KEY,
         {
-          collectorStatus: nextCollectorStatus,
-          errorLogs: nextErrorLogs,
-          errorLogsLoaded: nextErrorLogsLoaded,
           managerCpaBase: nextManagerCpaBase,
           displayMeta: nextDisplayMeta,
         },
@@ -902,7 +784,6 @@ function DashboardPageContent({
 
   const refreshDashboard = useCallback(async () => {
     setLastRefreshedAt(new Date());
-    setCardRefreshSignal((value) => value + 1);
     await Promise.all([
       refreshStats(true),
       fetchModels(),
@@ -1044,7 +925,6 @@ function DashboardPageContent({
           : styles.configBadgeUnknown;
 
   const navigate = useNavigate();
-  const resolvedCpaBase = managerCpaBase || (useApiBaseAsCpaBase ? apiBase : '');
   const showHeaderApiBase =
     !isFullWebHost &&
     (!useApiBaseAsCpaBase || Boolean(managerCpaBase && managerCpaBase !== apiBase));
@@ -1129,28 +1009,7 @@ function DashboardPageContent({
           </div>
         }
       />
-      {/* 2. Top Overview Row (Version & Health) */}
-      <section className={styles.overviewRow}>
-        <VersionCard
-          appVersion={__APP_VERSION__ || t('dashboard.version_unknown')}
-          apiVersion={serverVersion || t('dashboard.version_unknown')}
-          cpaBase={resolvedCpaBase}
-          serverBuildDate={serverBuildDate || undefined}
-          connectionStatus={connectionStatus}
-          refreshSignal={cardRefreshSignal}
-          usageEnabled={usageSummary.enabled}
-          usageLoading={usageSummary.loading && !usageSummary.summary}
-          usageError={usageSummary.error}
-          collectorStatus={collectorStatus}
-          collectorLoading={collectorLoading}
-          collectorError={collectorError}
-          errorLogCount={errorLogs.length}
-          errorLogsLoading={errorLogsLoading && !errorLogsLoaded}
-          errorLogsError={errorLogsError}
-          errorLogsLoaded={errorLogsLoaded}
-        />
-      </section>
-      {/* 3. Today's Overview (Metrics Cards) */}
+      {/* 2. Today's Overview (Metrics Cards) */}
       {usageSummary.enabled && (
         <section className={styles.metricsRow}>
           <UsageMetricsCard

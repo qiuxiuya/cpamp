@@ -191,7 +191,6 @@ vi.mock('./hooks/useDashboardUsageSummary', () => ({
   useDashboardUsageSummary: () => mocks.usageSummary,
 }));
 
-vi.mock('./components/VersionCard', () => ({ VersionCard: () => <section data-testid="version" /> }));
 vi.mock('./components/UsageMetricsCard', () => ({
   UsageMetricsCard: ({ mode }: { mode?: string }) => <section data-testid={`usage-${mode}`} />,
 }));

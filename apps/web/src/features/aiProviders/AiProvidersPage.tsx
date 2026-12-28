@@ -680,7 +680,7 @@ export function AiProvidersPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<'view-edit' | 'create'>('view-edit');
   const [drawerRowKey, setDrawerRowKey] = useState<string | null>(null);
-  const [drawerInitialTab, setDrawerInitialTab] = useState<ProviderDrawerTab>('overview');
+  const [drawerInitialTab, setDrawerInitialTab] = useState<ProviderDrawerTab>('config');
   const [drawerCreateKind, setDrawerCreateKind] = useState<ProviderKind>('openai');
   const [healthCheckOpen, setHealthCheckOpen] = useState(false);
   const [healthCheckScope, setHealthCheckScope] = useState<'filtered' | 'selected'>('filtered');
@@ -1454,7 +1454,7 @@ export function AiProvidersPage() {
   }, []);
 
   const openProviderDrawer = useCallback(
-    async (row: ProviderRow, tab: ProviderDrawerTab = 'overview'): Promise<boolean> => {
+    async (row: ProviderRow, tab: ProviderDrawerTab = 'config'): Promise<boolean> => {
       const sameRow =
         drawerOpenRef.current &&
         drawerModeRef.current === 'view-edit' &&
@@ -2216,7 +2216,7 @@ export function AiProvidersPage() {
     onToggleSelectRow: handleToggleSelectRow,
     onToggleSelectAllPage: handleToggleSelectAllPage,
     selectedDrawerKey: drawerOpen && drawerMode === 'view-edit' ? drawerRowKey : null,
-    onInspect: (row: ProviderRow) => void openProviderDrawer(row, 'overview'),
+    onInspect: (row: ProviderRow) => void openProviderDrawer(row, 'config'),
     onOpenModels: (row: ProviderRow) => void openProviderDrawer(row, 'models'),
     onOpenConnectivity: (row: ProviderRow) => void openProviderDrawer(row, 'connectivity'),
     onHealthCheckRow: (row: ProviderRow) => void openProviderDrawer(row, 'connectivity'),
@@ -2512,11 +2512,8 @@ export function AiProvidersPage() {
         onCreateKindChange={setDrawerCreateKind}
         initialTab={drawerInitialTab}
         v8AliasSupported={v8AliasSupported}
-        usageByProvider={usageByProvider}
         resolvedTheme={resolvedTheme}
         rowDeletedExternally={isDrawerRowDeletedExternally}
-        routingStrategy={config ? config.routingStrategy || 'round-robin' : undefined}
-        globalDisableCooling={config?.disableCooling}
         sessionId={drawerSessionId}
         onClose={closeDrawer}
         onSaved={handleDrawerSaved}

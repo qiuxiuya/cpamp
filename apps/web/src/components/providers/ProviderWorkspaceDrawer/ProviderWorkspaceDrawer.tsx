@@ -25,17 +25,15 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
 import { SegmentedTabs, type SegmentedTabItem } from '@/components/ui/SegmentedTabs';
-import { useConfigStore, useNotificationStore } from '@/stores';
+import { useNotificationStore } from '@/stores';
 import { copyToClipboard } from '@/utils/clipboard';
 import { getProviderKindIcon, PROVIDER_KIND_LABELS } from '../ProviderTable/kindMeta';
 import type { ProviderV8GroupSource } from '@/types';
 import type { ProviderKind, ProviderRow } from '../ProviderTable/rowData';
 import type { ProviderDrawerTab } from '../types';
-import type { ProviderRecentUsageMap } from '../utils';
 import { ProviderConfigurationTab } from './ProviderConfigurationTab';
 import { ProviderConnectivityTab } from './ProviderConnectivityTab';
 import { ProviderModelsTab } from './ProviderModelsTab';
-import { ProviderOverviewTab } from './ProviderOverviewTab';
 import {
   isSameProviderEntryAcrossIndexShift,
   rowMatchesSavedAnchor,
@@ -69,12 +67,9 @@ export interface ProviderWorkspaceDrawerProps {
   onCreateKindChange?: (kind: ProviderKind) => void;
   initialTab?: ProviderDrawerTab;
   v8AliasSupported?: boolean;
-  usageByProvider: ProviderRecentUsageMap;
   resolvedTheme?: string;
   actionsDisabled?: boolean;
   rowDeletedExternally?: boolean;
-  routingStrategy?: string;
-  globalDisableCooling?: boolean;
   sessionId?: string | number;
   onClose: () => void;
   onSaved: (
@@ -104,9 +99,9 @@ const resolveInitialTab = (
   initialTab?: ProviderDrawerTab
 ): ProviderDrawerTab => {
   if (mode === 'create') {
-    return initialTab && initialTab !== 'overview' ? initialTab : 'config';
+    return initialTab === 'models' || initialTab === 'connectivity' ? initialTab : 'config';
   }
-  return initialTab ?? 'overview';
+  return initialTab ?? 'config';
 };
 
 export function ProviderWorkspaceDrawer({
@@ -118,12 +113,9 @@ export function ProviderWorkspaceDrawer({
   onCreateKindChange,
   initialTab,
   v8AliasSupported,
-  usageByProvider,
   resolvedTheme,
   actionsDisabled = false,
   rowDeletedExternally = false,
-  routingStrategy,
-  globalDisableCooling,
   sessionId,
   onClose,
   onSaved,
@@ -137,9 +129,6 @@ export function ProviderWorkspaceDrawer({
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
 
-  const config = useConfigStore((state) => state.config);
-  const effectiveRoutingStrategy = routingStrategy ?? (config ? config.routingStrategy || 'round-robin' : undefined);
-  const effectiveGlobalDisableCooling = globalDisableCooling ?? config?.disableCooling;
   const availableCreateKinds = useMemo(() => {
     if (!supportedKinds || supportedKinds.size === 0) {
       return CANONICAL_PROVIDER_KINDS;
@@ -624,7 +613,7 @@ export function ProviderWorkspaceDrawer({
               {t('ai_providers.drawer_save_config', { defaultValue: '保存配置' })}
             </Button>
           </>
-        ) : activeTab === 'connectivity' ? (
+        ) : (
           <Button
             variant="secondary"
             size="sm"
@@ -633,25 +622,6 @@ export function ProviderWorkspaceDrawer({
           >
             {t('common.close', { defaultValue: '关闭' })}
           </Button>
-        ) : (
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => switchTab('connectivity')}
-              disabled={actionsDisabled}
-            >
-              {t('ai_providers.drawer_tab_connectivity', { defaultValue: '测活诊断' })}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => switchTab('config')}
-              disabled={actionsDisabled}
-            >
-              {t('ai_providers.drawer_edit_config_btn', { defaultValue: '编辑配置' })}
-            </Button>
-          </>
         )
       }
     />
@@ -660,10 +630,6 @@ export function ProviderWorkspaceDrawer({
   const tabItems: DrawerTabItem<ProviderDrawerTab>[] =
     mode === 'view-edit'
       ? [
-          {
-            id: 'overview',
-            label: t('ai_providers.drawer_tab_overview', { defaultValue: '概览' }),
-          },
           {
             id: 'config',
             label: t('ai_providers.drawer_tab_config', { defaultValue: '配置' }),
@@ -759,24 +725,9 @@ export function ProviderWorkspaceDrawer({
             id={`${tabsIdPrefix}-panel-${activeTab}`}
             aria-labelledby={`${tabsIdPrefix}-tab-${activeTab}`}
           >
-            {activeTab === 'overview' && mode === 'view-edit' && row && (
-              <ProviderOverviewTab
-                row={row}
-                form={editor.form}
-                usageByProvider={usageByProvider}
-                actionsDisabled={actionsDisabled}
-                toggleDisabled={toggleDisabled || rowDeletedExternally}
-                isDirty={editor.isDirty}
-                saving={editor.saving}
-                routingStrategy={effectiveRoutingStrategy}
-                globalDisableCooling={effectiveGlobalDisableCooling}
-                onSwitchTab={switchTab}
-                onToggleEnabled={onToggleEnabled}
-              />
-            )}
-
             {activeTab === 'config' && (
               <ProviderConfigurationTab
+                key={`${openEpoch}:${currentRowSessionToken}:${mode}:${activeKind}:${resetNonce}`}
                 mode={mode}
                 activeKind={activeKind}
                 form={editor.form}

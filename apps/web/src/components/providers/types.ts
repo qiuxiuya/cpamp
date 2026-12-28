@@ -69,4 +69,4 @@ export type VertexFormState = Omit<ProviderKeyConfig, 'headers' | 'weight' | 'di
 export type ProviderStatusFilter = 'all' | 'enabled' | 'disabled';
 export type ProviderHealthFilter = 'all' | 'has_failure' | 'active' | 'idle';
 export type ProviderLayoutMode = 'table' | 'grid';
-export type ProviderDrawerTab = 'overview' | 'config' | 'models' | 'connectivity';
+export type ProviderDrawerTab = 'config' | 'models' | 'connectivity';

@@ -179,13 +179,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.overviewRow {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--app-gap);
-  min-width: 0;
-}
-
 .metricsRow {
   min-width: 0;
 }
